@@ -24,6 +24,18 @@ name = 'tcp-client'
 path = "src/bin/clients/tcp.rs"
 
 [[bin]]
+name = 'websocket-client'
+path = "src/bin/clients/websocket.rs"
+
+[[bin]]
+name = 'quic-client'
+path = "src/bin/clients/quic.rs"
+
+[[bin]]
+name = 'http3-client'
+path = "src/bin/clients/http3.rs"
+
+[[bin]]
 name = 'websocket-server'
 path = "src/bin/servers/websocket.rs"
 

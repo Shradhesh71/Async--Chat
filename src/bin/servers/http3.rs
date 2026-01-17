@@ -27,6 +27,8 @@ async fn main(){
                 Err(_) => return
             };
 
+            println!("new addr is connect: {:?}", quic_conn.remote_address());
+
             let h3_quic = H3QuinnConnection::new(quic_conn);
 
             let mut h3_conn = match H3Connection::new(h3_quic).await {
@@ -98,6 +100,8 @@ where
     let (tx, mut rx) = mpsc::channel::<Vec<u8>>(32);
 
     clients.lock().await.insert(username.clone(), tx);
+
+    broadcast(&clients, format!("*** {} joined ***", username)).await;
 
     let resp = Response::builder()
         .status(StatusCode::OK)

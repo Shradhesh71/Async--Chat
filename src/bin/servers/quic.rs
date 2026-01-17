@@ -22,6 +22,7 @@ async fn main(){
                 Ok(c) => c,
                 Err(_) => return
             };
+            println!("new addr is connect: {:?}",connection.remote_address());
 
             handle_quic(connection,clients).await;
         });
@@ -48,7 +49,7 @@ async  fn handle_quic(conn: Connection, clients: Clients){
     };
 
     // username
-    let username = match  read_frame(&mut revc).await  {
+    let mut username = match  read_frame(&mut revc).await  {
         Ok(u)=>String::from_utf8_lossy(&u).to_string(),
         Err(_) =>return 
     };
@@ -80,7 +81,9 @@ async  fn handle_quic(conn: Connection, clients: Clients){
                 dm_message(text_str, &username, &clients, &tx).await;
             }else {
                 let should_quit = text_str == "/quit";
-                handle_command(text_str, &username, &clients, &tx).await;
+                if let Some(new_name) = handle_command(text_str, &username, &clients, &tx).await {
+                    username = new_name;
+                }
                 if should_quit {
                     break;
                 }
@@ -157,7 +160,7 @@ async fn handle_command(
     username: &str,
     clients: &Clients,
     tx: &mpsc::Sender<Vec<u8>>
-){
+) -> Option<String> {
     match cmd.as_str() {
         "/who" => {
             let clients_guard = clients.lock().await;
@@ -165,21 +168,23 @@ async fn handle_command(
 
             let msg = format!("Online: {}", names.join(", ")).into_bytes();
             let _ = tx.try_send(msg.clone());
+            None
         }
         "/quit" => {
             let _ = tx.try_send(b"Goodbye!".into());
+            None
         }
         _ if cmd.starts_with("/nick ") => {
             let new_name = cmd.trim_start_matches("/nick ").trim();
             if new_name.is_empty(){
                 let _ = tx.try_send(b"Usage: /nick <name>".into());
-                return ;
+                return None;
             }
 
             let mut clients_guard = clients.lock().await;
             if clients_guard.contains_key(new_name) {
                 let _ = tx.try_send(b"Name already taken".into());
-                return;
+                return None;
             }
 
             let old_name = username.to_string();
@@ -197,9 +202,13 @@ async fn handle_command(
             );
 
             broadcast(clients, msg).await;
+            
+            // return the new username
+            Some(new_name.to_string())
         }
         _ => {
             let  _ = tx.try_send(b"unknown command".into());
+            None
         }
     }
 }
